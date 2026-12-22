@@ -1,49 +1,50 @@
-@host = http://localhost:3000/v1
+@baseUrl = http://localhost:3000/v1/menus
 
-### รายการทั้งหมด ต้องได้ 200
-GET {{host}}/menus
+### รายการ ต้องได้ 200
+GET {{baseUrl}}?category=noodle
 
-### กรอง shop และ maxPrice พร้อมกัน ต้องได้ 200 (รหัส 1, 4)
-GET {{host}}/menus?shop=ครัวป้านิด&maxPrice=50
+### ค้นหา ต้องได้ 200
+GET {{baseUrl}}/search?q=ข้าว
 
-### ค้นหาจากชื่ออาหารและชื่อร้าน ต้องได้ 200
-GET {{host}}/menus/search?q=ไก่
-
-### อ่านรายตัว ต้องได้ 200
-GET {{host}}/menus/5
-
-### สร้างใหม่ ต้องได้ 201 (รหัส 11)
-POST {{host}}/menus
+### เพิ่มเมนู ต้องได้ 201
+# @name createMenu
+POST {{baseUrl}}
 Content-Type: application/json
 
-{ "name": "ส้มตำปู", "shop": "ครัวป้านิด", "category": "rice", "price": 40, "spicyLevel": 4 }
+{ "name": "ส้มตำปู", "sku": "MN-0001", "category": "rice", "price": 40, "spicyLevel": 4 }
+
+### sku ซ้ำ ต้องได้ 409 errors[0].field = sku
+POST {{baseUrl}}
+Content-Type: application/json
+
+{ "name": "ส้มตำไทย", "sku": "MN-0001", "category": "rice", "price": 35, "spicyLevel": 3 }
+
+### spicyLevel เกินช่วง ต้องได้ 400
+POST {{baseUrl}}
+Content-Type: application/json
+
+{ "name": "ทดสอบ", "category": "rice", "price": 40, "spicyLevel": 6 }
+
+### price ติดลบ ต้องได้ 400
+POST {{baseUrl}}
+Content-Type: application/json
+
+{ "name": "ทดสอบ", "category": "rice", "price": -10, "spicyLevel": 1 }
+
+### แก้ไขรายการที่ไม่มี ต้องได้ 404 (ไม่ใช่ 500)
+PATCH {{baseUrl}}/99999
+Content-Type: application/json
+
+{ "price": 99 }
 
 ### แก้ราคา ต้องได้ 200
-PATCH {{host}}/menus/1
+PATCH {{baseUrl}}/{{createMenu.response.body.$.id}}
 Content-Type: application/json
 
-{ "price": 55 }
+{ "price": 45.50 }
+
+### อ่านกลับหลังรีสตาร์ต NestJS ต้องได้ 200 (ข้อมูลไม่หาย)
+GET {{baseUrl}}/{{createMenu.response.body.$.id}}
 
 ### ลบ ต้องได้ 204
-DELETE {{host}}/menus/11
-
-### ผิดตั้งใจ 1: maxPrice ไม่ใช่ตัวเลข ต้องได้ 400
-GET {{host}}/menus?maxPrice=abc
-
-### ผิดตั้งใจ 2: maxPrice ติดลบ ต้องได้ 400
-GET {{host}}/menus?maxPrice=-1
-
-### ผิดตั้งใจ 3: price ต่ำกว่า 10 ต้องได้ 400
-POST {{host}}/menus
-Content-Type: application/json
-
-{ "name": "ทดสอบ", "shop": "ร้านทดสอบ", "category": "drink", "price": 5, "spicyLevel": 0 }
-
-### ผิดตั้งใจ 4: category ไม่อยู่ในรายการ ต้องได้ 400
-PATCH {{host}}/menus/1
-Content-Type: application/json
-
-{ "category": "pizza" }
-
-### ผิดตั้งใจ 5: ไม่พบรายการ ต้องได้ 404
-GET {{host}}/menus/99
+DELETE {{baseUrl}}/{{createMenu.response.body.$.id}}

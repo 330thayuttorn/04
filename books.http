@@ -1,74 +1,80 @@
-@host = http://localhost:3000/v1
+@baseUrl = http://localhost:3000/v1/books
 
+### แสดงรายการ ต้องได้ 200 (data 5 รายการ + meta)
+GET {{baseUrl}}?page=1&limit=5
 
+### กรองตามหมวด meta ต้องนับเฉพาะหมวดที่เลือก ต้องได้ 200
+GET {{baseUrl}}?category=programming
 
-### อ่านรายการ ต้องได้ 200 (meta = page 1, limit 3, total 10, totalPages 4)
-GET {{host}}/books?page=1&limit=3
+### ค้นหาจากชื่อเรื่องหรือชื่อผู้แต่ง ต้องได้ 200 { data }
+GET {{baseUrl}}/search?q=สถาปัตยกรรม
 
-### page=0 ต้องได้ 400 errors ระบุ field page
-GET {{host}}/books?page=0
-
-### limit=100 ต้องได้ 400 errors ระบุ field limit
-GET {{host}}/books?limit=100
-
-### category ไม่อยู่ในรายการ ต้องได้ 400 errors ระบุ field category
-GET {{host}}/books?category=unknown
-
-### q ว่าง ต้องได้ 400 (หลัง trim แล้วว่าง)
-GET {{host}}/books/search?q=
-
-### ค้นหาปกติ ต้องได้ 200 (รหัส 4 และ 10)
-GET {{host}}/books/search?q=ฐานข้อมูล
-
-### POST ไม่ส่ง title และ price ติดลบ ต้องได้ 400 errors 2 รายการ (title, price)
-POST {{host}}/books
+### เพิ่มหนังสือใหม่ ต้องได้ 201 (มี id, createdAt, isbn, stock และ price เป็นตัวเลข)
+# @name createBook
+POST {{baseUrl}}
 Content-Type: application/json
 
-{ "author": "ผู้ทดสอบ", "category": "ai", "price": -5, "year": 2567 }
+{
+  "title": "สถาปัตยกรรมระบบฝั่งเซิร์ฟเวอร์",
+  "author": "อรรถวิท ชังคมานนท์",
+  "category": "programming",
+  "price": 450,
+  "year": 2569,
+  "isbn": "9780000000001",
+  "stock": 2
+}
 
-### POST แอบส่ง id: 1 ต้องได้ 201 id ใหม่คือ 11 (id: 1 ถูกตัดทิ้ง)
-POST {{host}}/books
+### ISBN ซ้ำ ต้องได้ 409 errors[0].field = isbn  (ส่งหลังคำขอ createBook สำเร็จแล้ว)
+POST {{baseUrl}}
 Content-Type: application/json
 
-{ "id": 1, "title": "หนังสือแทรกแซงรหัส", "author": "ผู้ทดสอบ", "category": "programming", "price": 300, "year": 2567, "isVerified": true }
+{
+  "title": "หนังสือที่ ISBN ซ้ำ",
+  "author": "ผู้ทดสอบ",
+  "category": "ai",
+  "price": 300,
+  "year": 2569,
+  "isbn": "9780000000001"
+}
+
+### price เป็นข้อความ ต้องได้ 400 errors field = price
+POST {{baseUrl}}
+Content-Type: application/json
+
+{ "title": "ทดสอบ", "author": "ผู้ทดสอบ", "category": "ai", "price": "แพง", "year": 2569 }
+
+### id ไม่ใช่ตัวเลข ต้องได้ 400 errors field = id (รายการเดียว)
+GET {{baseUrl}}/abc
+
+### อ่านกลับ (ลองหยุดแล้วรัน NestJS ใหม่ แล้วส่งซ้ำ ต้องยังได้ 200) 
+GET {{baseUrl}}/{{createBook.response.body.$.id}}
+
+### แก้บางเขตข้อมูล ต้องได้ 200
+PATCH {{baseUrl}}/{{createBook.response.body.$.id}}
+Content-Type: application/json
+
+{ "price": 460, "stock": 3 }
 
 ### PATCH Body ว่าง ต้องได้ 400
-PATCH {{host}}/books/3
+PATCH {{baseUrl}}/{{createBook.response.body.$.id}}
 Content-Type: application/json
 
 {}
 
-### PATCH ส่งเฉพาะ id ต้องได้ 400 (พบคีย์ที่ไม่รู้จัก)
-PATCH {{host}}/books/3
+### ไม่พบรายการ ต้องได้ 404 (GET)
+GET {{baseUrl}}/99999
+
+### ไม่พบรายการ ต้องได้ 404 (PATCH ส่ง body ที่ถูกต้อง)
+PATCH {{baseUrl}}/99999
 Content-Type: application/json
 
-{ "id": 99 }
+{ "price": 460 }
 
-### PATCH ปกติ ต้องได้ 200
-PATCH {{host}}/books/3
-Content-Type: application/json
+### ไม่พบรายการ ต้องได้ 404 (DELETE)
+DELETE {{baseUrl}}/99999
 
-{ "price": 350 }
+### ลบหลังทดสอบการคงอยู่ของข้อมูล ต้องได้ 204
+DELETE {{baseUrl}}/{{createBook.response.body.$.id}}
 
-### id ไม่ใช่ตัวเลข ต้องได้ 400 (จาก ParseIntPipe ไม่มีอาเรย์ errors)
-GET {{host}}/books/abc
-
-### ไม่พบรายการ ต้องได้ 404
-GET {{host}}/books/99
-
-### ลบ ต้องได้ 204
-DELETE {{host}}/books/11
-
-
-
-### ทดลองที่ 1: ผิดชนิดและขอบเขตทุกเขตข้อมูล ต้องได้ 400 errors 4 รายการ
-POST {{host}}/books
-Content-Type: application/json
-
-{ "title": "", "author": "ผู้ทดสอบ", "category": "unknown_cat", "price": "แพงมาก", "year": -99 }
-
-### ทดลองที่ 2: แอบส่ง id และ isVerified ต้องได้ 201 โดยไม่มีสองเขตข้อมูลนี้
-POST {{host}}/books
-Content-Type: application/json
-
-{ "id": 1, "title": "หนังสือแทรกแซงรหัส", "author": "ผู้ทดสอบ", "category": "programming", "price": 300, "year": 2567, "isVerified": true }
+### อ่านซ้ำหลังลบ ต้องได้ 404
+GET {{baseUrl}}/{{createBook.response.body.$.id}}
